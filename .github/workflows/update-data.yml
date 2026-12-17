@@ -3,7 +3,7 @@ name: Auto Update Numbers 3 and 4 Data
 on:
   schedule:
     # 月曜〜金曜の 11:45 UTC (= 日本時間 20:45) に実行
-    - cron: '45 11 * * 1-5'
+    - cron: '0 14 * * 1-5'
   workflow_dispatch: # GitHubの画面から手動実行できるようにする設定
 
 jobs:
@@ -24,6 +24,9 @@ jobs:
 
       - name: Fetch Latest Numbers 3 and 4 Data
         run: node scripts/update_numbers4.js
+
+      - name: Fetch and validate historical payout data
+        run: node scripts/update_payouts.js
 
       - name: Commit and Push if changed
         run: |
