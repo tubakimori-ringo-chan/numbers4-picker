@@ -5,12 +5,12 @@ const root = path.join(__dirname, '..');
 const games = [
   {
     size: 3,
-    csvUrl: 'https://kujishirube.info/numbers3/csv/numbers3-all.csv',
+    csvUrl: null,
     pageUrl: 'https://kujishirube.info/numbers3/csv/',
   },
   {
     size: 4,
-    csvUrl: 'https://kujishirube.info/numbers4/csv/numbers4-all.csv',
+    csvUrl: null,
     pageUrl: 'https://kujishirube.info/numbers4/csv/',
   },
 ];
@@ -79,7 +79,17 @@ function parseMoney(value, label, round) {
 }
 
 async function buildGame({ size, csvUrl, pageUrl }) {
-  const response = await fetch(csvUrl, {
+  const pageResponse = await fetch(pageUrl, {
+    headers: { 'User-Agent': 'NUMBER-STUDIO payout-data updater' },
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!pageResponse.ok) throw new Error('N' + size + ': source page failed with HTTP ' + pageResponse.status);
+  const pageHtml = await pageResponse.text();
+  const links = [...pageHtml.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)];
+  const csvLink = links.find(([, , label]) => /全回.{0,20}CSV|CSV.{0,20}全回|全回のCSV/i.test(label.replace(/<[^>]*>/g, ' ')));
+  if (!csvLink) throw new Error('N' + size + ': could not locate the full-history CSV link on the source page');
+  const resolvedCsvUrl = new URL(csvLink[1].replace(/&amp;/g, '&'), pageUrl).toString();
+  const response = await fetch(resolvedCsvUrl, {
     headers: { 'User-Agent': 'NUMBER-STUDIO payout-data updater' },
     signal: AbortSignal.timeout(30000),
   });
