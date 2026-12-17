@@ -85,7 +85,7 @@ async function buildGame({ size, csvUrl, pageUrl }) {
   });
   if (!pageResponse.ok) throw new Error('N' + size + ': source page failed with HTTP ' + pageResponse.status);
   const pageHtml = await pageResponse.text();
-  const links = [...pageHtml.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)];
+  const links = [...pageHtml.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
   const csvLink = links.find(([, , label]) => /全回.{0,20}CSV|CSV.{0,20}全回|全回のCSV/i.test(label.replace(/<[^>]*>/g, ' ')));
   if (!csvLink) throw new Error('N' + size + ': could not locate the full-history CSV link on the source page');
   const resolvedCsvUrl = new URL(csvLink[1].replace(/&amp;/g, '&'), pageUrl).toString();
