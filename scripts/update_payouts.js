@@ -115,10 +115,11 @@ async function buildGame({ size, csvUrl, pageUrl }) {
   }
 
   const records = [];
+  const mismatches = [];
   const seen = new Set();
   for (const cells of rows.slice(1)) {
     const round = String(cells[columns.round] ?? '').trim();
-    if (!/^\d+$/.test(round)) throw new Error('N' + size + ': invalid draw number in payout CSV');
+    if (!/^\\d+$/.test(round)) throw new Error('N' + size + ': invalid draw number in payout CSV');
     if (seen.has(round)) throw new Error('N' + size + ': duplicate draw number ' + round + ' in payout CSV');
     seen.add(round);
 
@@ -130,12 +131,20 @@ async function buildGame({ size, csvUrl, pageUrl }) {
     }
     const expectedDate = String(expected.date).replace(/-/g, '/');
     const expectedNumber = String(expected.number).padStart(size, '0');
-    if (drawDate !== expectedDate || winningNumber !== expectedNumber) {
-      throw new Error(
-        'N' + size + ': draw history mismatch at round ' + round +
-        ' (CSV ' + drawDate + ' ' + winningNumber +
-        ', app ' + expectedDate + ' ' + expectedNumber + ')',
-      );
+    const matchesHistory = drawDate === expectedDate && winningNumber === expectedNumber;
+
+    if (!matchesHistory) {
+      // Never attach a payout to a draw whose identity conflicts with the app's draw history.
+      // Keep the round in the dataset, but mark both payout values unavailable and record the discrepancy.
+      mismatches.push({
+        round,
+        csvDate: drawDate,
+        csvNumber: winningNumber,
+        historyDate: expectedDate,
+        historyNumber: expectedNumber,
+      });
+      records.push({ round, straight: null, box: null });
+      continue;
     }
 
     records.push({
@@ -162,7 +171,8 @@ async function buildGame({ size, csvUrl, pageUrl }) {
     source: 'くじしるべ（みずほ銀行公表情報をもとにした第三者集計）',
     sourceUrl: pageUrl,
     retrievedAt: new Date().toISOString(),
-    crossCheck: 'draw number, draw date, and winning number matched against data/numbers' + size + '.json',
+    crossCheck: 'Payouts are accepted only when draw number, date, and winning number match data/numbers' + size + '.json. Mismatched rounds are retained with null payouts.',
+    mismatches,
     records,
   };
 }
