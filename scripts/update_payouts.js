@@ -114,28 +114,54 @@ async function buildGame({ size, csvUrl, pageUrl }) {
     throw new Error('N' + size + ': existing draw history is empty');
   }
 
-  const records = [];
+  const csvByRound = new Map();
   const mismatches = [];
   const seen = new Set();
   for (const cells of rows.slice(1)) {
     const round = String(cells[columns.round] ?? '').trim();
-    if (!/^\d+$/.test(round)) throw new Error('N' + size + ': invalid draw number in payout CSV');
+    if (!/^\\d+$/.test(round)) throw new Error('N' + size + ': invalid draw number in payout CSV');
     if (seen.has(round)) throw new Error('N' + size + ': duplicate draw number ' + round + ' in payout CSV');
     seen.add(round);
+    csvByRound.set(round, cells);
+  }
+
+  const maxCsvRound = Math.max(...[...csvByRound.keys()].map(Number));
+  if (!csvByRound.has('1')) throw new Error('N' + size + ': payout CSV does not start at round 1');
+  for (let round = 1; round <= maxCsvRound; round += 1) {
+    if (!csvByRound.has(String(round))) {
+      throw new Error('N' + size + ': payout CSV has a gap at round ' + round);
+    }
+  }
+
+  const records = [];
+  const historyRounds = new Set();
+  const unavailableRounds = [];
+  for (const expected of history) {
+    const round = String(expected.round);
+    if (!/^\\d+$/.test(round) || historyRounds.has(round)) {
+      throw new Error('N' + size + ': invalid or duplicate history round ' + round);
+    }
+    historyRounds.add(round);
+    const cells = csvByRound.get(round);
+
+    // The payout provider can lag behind the draw-history provider. Keep newer
+    // history rounds, but do not invent payout values until the CSV publishes them.
+    if (!cells) {
+      if (Number(round) <= maxCsvRound) {
+        throw new Error('N' + size + ': payout CSV is missing historical round ' + round);
+      }
+      unavailableRounds.push(round);
+      records.push({ round, straight: null, box: null });
+      continue;
+    }
 
     const drawDate = String(cells[columns.date] ?? '').trim().replace(/-/g, '/');
     const winningNumber = String(cells[columns.number] ?? '').trim().padStart(size, '0');
-    const expected = history[Number(round) - 1];
-    if (!expected || String(expected.round) !== round) {
-      throw new Error('N' + size + ': payout CSV contains unexpected round ' + round);
-    }
     const expectedDate = String(expected.date).replace(/-/g, '/');
     const expectedNumber = String(expected.number).padStart(size, '0');
     const matchesHistory = drawDate === expectedDate && winningNumber === expectedNumber;
 
     if (!matchesHistory) {
-      // Never attach a payout to a draw whose identity conflicts with the app's draw history.
-      // Keep the round in the dataset, but mark both payout values unavailable and record the discrepancy.
       mismatches.push({
         round,
         csvDate: drawDate,
@@ -154,16 +180,13 @@ async function buildGame({ size, csvUrl, pageUrl }) {
     });
   }
 
-  if (records.length !== history.length) {
-    throw new Error(
-      'N' + size + ': payout CSV has ' + records.length +
-      ' rows but app history has ' + history.length + '; refusing partial update',
-    );
+  if (historyRounds.size !== history.length || records.length !== history.length) {
+    throw new Error('N' + size + ': failed to create one payout record for every history round');
   }
   records.sort((a, b) => Number(a.round) - Number(b.round));
   for (let i = 0; i < records.length; i += 1) {
     if (Number(records[i].round) !== i + 1) {
-      throw new Error('N' + size + ': payout CSV has a gap at round ' + (i + 1));
+      throw new Error('N' + size + ': app history has a gap at round ' + (i + 1));
     }
   }
 
@@ -173,6 +196,7 @@ async function buildGame({ size, csvUrl, pageUrl }) {
     retrievedAt: new Date().toISOString(),
     crossCheck: 'Payouts are accepted only when draw number, date, and winning number match data/numbers' + size + '.json. Mismatched rounds are retained with null payouts.',
     mismatches,
+    unavailableRounds,
     records,
   };
 }
