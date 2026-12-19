@@ -119,7 +119,7 @@ async function buildGame({ size, csvUrl, pageUrl }) {
   const seen = new Set();
   for (const cells of rows.slice(1)) {
     const round = String(cells[columns.round] ?? '').trim();
-    if (!/^\\d+$/.test(round)) throw new Error('N' + size + ': invalid draw number in payout CSV');
+    if (!/^\d+$/.test(round)) throw new Error('N' + size + ': invalid draw number in payout CSV');
     if (seen.has(round)) throw new Error('N' + size + ': duplicate draw number ' + round + ' in payout CSV');
     seen.add(round);
     csvByRound.set(round, cells);
@@ -138,7 +138,7 @@ async function buildGame({ size, csvUrl, pageUrl }) {
   const unavailableRounds = [];
   for (const expected of history) {
     const round = String(expected.round);
-    if (!/^\\d+$/.test(round) || historyRounds.has(round)) {
+    if (!/^\d+$/.test(round) || historyRounds.has(round)) {
       throw new Error('N' + size + ': invalid or duplicate history round ' + round);
     }
     historyRounds.add(round);
