@@ -1,6 +1,9 @@
 name: Auto Update Numbers 3 and 4 Data
 
 on:
+  push:
+    branches:
+      - feature/payout-history
   schedule:
     # 月曜〜金曜の 11:45 UTC (= 日本時間 20:45) に実行
     - cron: '0 14 * * 1-5'
