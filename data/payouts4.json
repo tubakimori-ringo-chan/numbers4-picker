@@ -1,7 +1,7 @@
 {
   "source": "くじしるべ（みずほ銀行公表情報をもとにした第三者集計）",
   "sourceUrl": "https://kujishirube.info/numbers4/csv/",
-  "retrievedAt": "2026-12-19T06:21:28.045Z",
+  "retrievedAt": "2026-12-21T21:57:57.506Z",
   "crossCheck": "Payouts are accepted only when draw number, date, and winning number match data/numbers4.json. Mismatched rounds are retained with null payouts.",
   "mismatches": [
     {
@@ -35708,6 +35708,11 @@
       "round": "7139",
       "straight": 927900,
       "box": 231900
+    },
+    {
+      "round": "7140",
+      "straight": 590000,
+      "box": 24500
     }
   ]
 }
